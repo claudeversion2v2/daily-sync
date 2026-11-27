@@ -1,0 +1,36 @@
+# Russell style boxes: afternoon catch-up of the Russell universe bake.
+# Checks out the private repo named by the SYNC_REPO secret (with SYNC_TOKEN) and runs that
+# repo's own job script, which bakes the data and pushes it there. The script prints only step
+# names and results; nothing else from the run reaches this public log.
+name: russell
+
+on:
+  schedule:
+    - cron: "7 13 * * 2-6"
+  workflow_dispatch: {}
+
+concurrency:
+  group: russell
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.SYNC_REPO }}
+          token: ${{ secrets.SYNC_TOKEN }}
+          ref: master
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run
+        shell: pwsh
+        run: ./scripts/sync/run.ps1 -Job russell

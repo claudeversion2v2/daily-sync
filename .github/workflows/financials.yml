@@ -1,0 +1,36 @@
+# Financial statements from the SEC XBRL frames API (about 30 minutes).
+# Checks out the private repo named by the SYNC_REPO secret (with SYNC_TOKEN) and runs that
+# repo's own job script, which bakes the data and pushes it there. The script prints only step
+# names and results; nothing else from the run reaches this public log.
+name: financials
+
+on:
+  schedule:
+    - cron: "37 11 * * 6" # Saturdays
+  workflow_dispatch: {}
+
+concurrency:
+  group: financials
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.SYNC_REPO }}
+          token: ${{ secrets.SYNC_TOKEN }}
+          ref: master
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run
+        shell: pwsh
+        run: ./scripts/sync/run.ps1 -Job financials

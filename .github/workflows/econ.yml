@@ -1,0 +1,39 @@
+# Economy: FRED series and release calendar, Treasury curve, FOMC calendar.
+# Checks out the private repo named by the SYNC_REPO secret (with SYNC_TOKEN) and runs that
+# repo's own job script, which bakes the data and pushes it there. The script prints only step
+# names and results; nothing else from the run reaches this public log.
+name: econ
+
+on:
+  schedule:
+    - cron: "41 13 * * 1-5" # after the 8:30 ET releases
+    - cron: "21 15 * * 1-5" # after the 10:00 releases
+    - cron: "53 21 * * 1-5" # Treasury curve + daily rates
+    - cron: "13 11 * * 6" # Saturday catch-up
+  workflow_dispatch: {}
+
+concurrency:
+  group: econ
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.SYNC_REPO }}
+          token: ${{ secrets.SYNC_TOKEN }}
+          ref: master
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run
+        shell: pwsh
+        run: ./scripts/sync/run.ps1 -Job econ

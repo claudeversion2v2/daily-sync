@@ -1,0 +1,56 @@
+# Market data: S&P 500 returns, weights, earnings, style box, Russell, trailing returns.
+# Checks out the private repo named by the SYNC_REPO secret (with SYNC_TOKEN) and runs that
+# repo's own job script, which bakes the data and pushes it there. The script prints only step
+# names and results; nothing else from the run reaches this public log.
+name: market
+
+on:
+  schedule:
+    - cron: "23 2 * * 2-6" # evening after each close (Tue-Sat UTC = Mon-Fri closes)
+    - cron: "53 9 * * 2-6" # morning retry; skips if the evening one ran
+  workflow_dispatch: {}
+
+concurrency:
+  group: market
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read # the "already ran today" check
+
+jobs:
+  run:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Skip if an earlier slot already ran today
+        id: guard
+        if: github.event_name == 'schedule'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $day = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd')
+          $n = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/market.yml/runs?status=success&created=$day" --jq .total_count 2>$null
+          if ("$n" -match '^\d+$' -and [int]$n -ge 1) {
+            'skip=true' | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            'An earlier slot already ran today.'
+          }
+          exit 0
+
+      - uses: actions/checkout@v4
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          repository: ${{ secrets.SYNC_REPO }}
+          token: ${{ secrets.SYNC_TOKEN }}
+          ref: master
+
+      - uses: actions/setup-node@v4
+        if: steps.guard.outputs.skip != 'true'
+        with:
+          node-version: 22
+
+      - name: Run
+        if: steps.guard.outputs.skip != 'true'
+        shell: pwsh
+        run: ./scripts/sync/run.ps1 -Job market
