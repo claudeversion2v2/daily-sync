@@ -10,7 +10,7 @@ on:
   workflow_dispatch: {}
 
 concurrency:
-  group: russell
+  group: market-russell # both write the Russell files: one at a time, or the second push conflicts
   cancel-in-progress: false
 
 permissions:
